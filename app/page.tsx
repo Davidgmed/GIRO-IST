@@ -171,7 +171,10 @@ function RiskCenter() {
   const [pause, setPause] = useState(false);
   const [settings, setSettings] = useState(false);
   const [alertFilter, setAlertFilter] = useState("Todas");
-  const [resolved, setResolved] = useState<string[]>([]);
+  const [alertStates, setAlertStates] = useState<Record<string, string>>({ a1: "Pendiente", a2: "Pendiente", a3: "Pendiente" });
+  const [decision, setDecision] = useState("Medidas aplicadas");
+  const [justification, setJustification] = useState("");
+  const [savedDecision, setSavedDecision] = useState(false);
   const [weights, setWeights] = useState<Record<WeightKey, number>>({ vector: 30, fatiga: 25, experiencia: 20, habilitacion: 15, entorno: 10 });
   const crew = riskCrews.find((item) => item.id === selectedId) ?? riskCrews[0];
   const reduction = replacement === "paula" ? 12 : replacement === "luis" ? 8 : replacement === "camila" ? 10 : 0;
@@ -189,6 +192,13 @@ function RiskCenter() {
   ];
   const visibleAlerts = alerts.filter((alert) => alertFilter === "Todas" || alert.severity === alertFilter);
 
+  const applyAlertAction = (id: string) => {
+    setSavedDecision(false);
+    if (id === "a1") { setReplacement("paula"); setAlertStates((current) => ({ ...current, [id]: "Medida propuesta" })); }
+    if (id === "a2") { setSupervisor(true); setAlertStates((current) => ({ ...current, [id]: "Medida aplicada" })); }
+    if (id === "a3") setAlertStates((current) => ({ ...current, [id]: "Derivada a Prevención" }));
+  };
+
   const pickHeatCrew = (value: number) => {
     if (value >= 70) setSelectedId("NE-B-01");
     else if (value >= 55) setSelectedId("CG-C-02");
@@ -197,13 +207,13 @@ function RiskCenter() {
 
   return <section className="section-page risk-page">
     <div className="section-title">
-      <div><p className="eyebrow">GESTIÓN PREVENTIVA</p><h1>Centro de riesgo operacional</h1><p>Anticipa exposición, compara composiciones y define controles antes de confirmar una cuadrilla.</p></div>
+      <div><p className="eyebrow">GESTIÓN PREVENTIVA</p><h1>Centro de riesgo operacional</h1><p>Recibe una cuadrilla planificada, genera avisos y permite gestionar su riesgo mediante cambios y controles.</p></div>
       <div className="risk-title-actions"><span className="demo-tag">Modelo demostrativo</span><button className="outline-action" onClick={() => setSettings(true)}>Ajustar modelo</button></div>
     </div>
 
     <section className="risk-kpis" aria-label="Indicadores de riesgo">
       <article className="risk-kpi featured"><div><span>Riesgo operacional semanal</span><strong>58</strong><small>Alto · tendencia estable</small></div><div className="score-ring score-high"><b>58</b><i>/100</i></div></article>
-      <article className="risk-kpi"><span>Cuadrillas críticas</span><strong>2</strong><small>de 24 cuadrillas proyectadas</small></article>
+      <article className="risk-kpi"><span>Cuadrillas en alerta</span><strong>2</strong><small>de 24 cuadrillas proyectadas</small></article>
       <article className="risk-kpi"><span>Alertas preventivas</span><strong>7</strong><small>3 requieren acción hoy</small></article>
       <article className="risk-kpi"><span>Controles activos</span><strong>12</strong><small>4 supervisiones reforzadas</small></article>
     </section>
@@ -220,7 +230,7 @@ function RiskCenter() {
 
       <aside className="panel crews-panel">
         <div className="panel-head compact"><div><p className="eyebrow">CUADRILLAS PRIORITARIAS</p><h2>Revisión requerida</h2></div><span className="count-badge">3</span></div>
-        <div className="crew-risk-list">{riskCrews.map((item) => { const itemScore = 5 + item.factors.reduce((a,b)=>a+b,0); const itemLevel = riskLevel(itemScore); return <button key={item.id} onClick={() => { setSelectedId(item.id); setReplacement("none"); setSupervisor(false); setPause(false); }} className={selectedId === item.id ? "active" : ""}><span className={`risk-orb ${itemLevel.tone}`}>{itemScore}</span><div><strong>{item.title}</strong><small>{item.meta}</small></div><i>{itemLevel.label}</i></button>})}</div>
+        <div className="crew-risk-list">{riskCrews.map((item) => { const itemScore = 5 + item.factors.reduce((a,b)=>a+b,0); const itemLevel = riskLevel(itemScore); return <button key={item.id} onClick={() => { setSelectedId(item.id); setReplacement("none"); setSupervisor(false); setPause(false); setSavedDecision(false); }} className={selectedId === item.id ? "active" : ""}><span className={`risk-orb ${itemLevel.tone}`}>{itemScore}</span><div><strong>{item.title}</strong><small>{item.meta}</small></div><i>{itemLevel.label}</i></button>})}</div>
       </aside>
     </section>
 
@@ -228,21 +238,26 @@ function RiskCenter() {
       <article className="panel explain-panel">
         <div className="panel-head compact"><div><p className="eyebrow">RIESGO EXPLICABLE</p><h2>{crew.title}</h2><span className="subline">{crew.meta} · {crew.people} personas</span></div><div className={`detail-score ${level.tone}`}><strong>{score}</strong><span>{level.label}</span></div></div>
         <div className="factor-list">{riskFactors.map((factor, index) => <div className="factor-row" key={factor.key}><div className={`factor-icon factor-${index}`}>{index + 1}</div><div className="factor-copy"><strong>{factor.label}</strong><small>{factor.description}</small><div className="factor-track"><i style={{width:`${Math.min(100, contributions[index] * 4)}%`}} /></div></div><b>+{contributions[index]}</b></div>)}</div>
-        <div className="explain-note"><span>i</span><p><strong>Cómo leer este resultado</strong> El puntaje es una estimación preventiva. Expone los factores que influyen en la cuadrilla, pero no reemplaza la evaluación profesional.</p></div>
+        <div className="explain-note"><span>i</span><p><strong>Cómo leer este resultado</strong> El puntaje genera avisos para orientar la gestión. No bloquea la operación ni reemplaza la evaluación profesional.</p></div>
       </article>
 
       <article className="panel simulator-panel">
         <div className="panel-head compact"><div><p className="eyebrow">SIMULADOR</p><h2>Reducir exposición</h2></div>{delta > 0 && <span className="improvement">−{delta} puntos</span>}</div>
-        <label className="sim-field">Reemplazo sugerido<select value={replacement} onChange={(e)=>setReplacement(e.target.value)}><option value="none">Sin reemplazo</option><option value="paula">Paula Henríquez · 12 años exp.</option><option value="luis">Luis Araya · certificación vigente</option><option value="camila">Camila Torres · turno 3 de 6</option></select></label>
-        <div className="control-list"><button className={supervisor ? "active" : ""} onClick={()=>setSupervisor(!supervisor)}><span>{supervisor ? "✓" : "+"}</span><div><strong>Supervisor adicional</strong><small>Mejora el ratio de supervisión a 1:10</small></div><b>−11</b></button><button className={pause ? "active" : ""} onClick={()=>setPause(!pause)}><span>{pause ? "✓" : "+"}</span><div><strong>Pausa preventiva reforzada</strong><small>Control para exposición y fatiga acumulada</small></div><b>−5</b></button></div>
-        <div className="risk-comparison"><div><span>Actual</span><strong>{baseline}</strong><i className={riskLevel(baseline).tone} /></div><span>→</span><div><span>Simulado</span><strong>{score}</strong><i className={level.tone} /></div></div>
-        <button className="dark-btn" disabled={delta === 0}>Aplicar escenario a la planificación <span>→</span></button>
+        <label className="sim-field">Reemplazo sugerido<select value={replacement} onChange={(e)=>{setReplacement(e.target.value);setSavedDecision(false)}}><option value="none">Sin reemplazo</option><option value="paula">Paula Henríquez · 12 años exp.</option><option value="luis">Luis Araya · certificación vigente</option><option value="camila">Camila Torres · turno 3 de 6</option></select></label>
+        <div className="control-list"><button className={supervisor ? "active" : ""} onClick={()=>{setSupervisor(!supervisor);setSavedDecision(false)}}><span>{supervisor ? "✓" : "+"}</span><div><strong>Supervisor adicional</strong><small>Mejora el ratio de supervisión a 1:10</small></div><b>−11</b></button><button className={pause ? "active" : ""} onClick={()=>{setPause(!pause);setSavedDecision(false)}}><span>{pause ? "✓" : "+"}</span><div><strong>Pausa preventiva reforzada</strong><small>Control para exposición y fatiga acumulada</small></div><b>−5</b></button></div>
+        <div className="risk-comparison"><div><span>Inicial</span><strong>{baseline}</strong><i className={riskLevel(baseline).tone} /></div><span>→</span><div><span>Residual</span><strong>{score}</strong><i className={level.tone} /></div><span>→</span><div className={savedDecision ? "accepted" : "pending"}><span>Aceptado</span><strong>{savedDecision ? score : "—"}</strong><i className={savedDecision ? level.tone : ""} /></div></div>
+        <button className="dark-btn" onClick={()=>document.getElementById("risk-decision")?.scrollIntoView({behavior:"smooth"})}>Gestionar este escenario <span>→</span></button>
       </article>
     </section>
 
     <section className="panel risk-alerts-panel">
       <div className="panel-head compact"><div><p className="eyebrow">ACCIONES RECOMENDADAS</p><h2>Alertas explicables</h2></div><div className="filter-row risk-filter">{["Todas","Crítica","Preventiva"].map((item)=><button key={item} className={alertFilter === item ? "active" : ""} onClick={()=>setAlertFilter(item)}>{item}</button>)}</div></div>
-      <div className="risk-alert-list">{visibleAlerts.map((alert)=><div className={`risk-alert ${resolved.includes(alert.id) ? "resolved" : ""}`} key={alert.id}><span className={`severity ${alert.severity === "Crítica" ? "critical" : "preventive"}`}>{alert.severity === "Crítica" ? "!" : "◌"}</span><div><strong>{alert.title}</strong><small>{resolved.includes(alert.id) ? "Control registrado · responsable María Soto" : alert.detail}</small></div><i>{alert.severity}</i><button onClick={()=>setResolved((current)=>current.includes(alert.id) ? current.filter((id)=>id!==alert.id) : [...current,alert.id])}>{resolved.includes(alert.id) ? "Reabrir" : alert.action} →</button></div>)}</div>
+      <div className="risk-alert-list">{visibleAlerts.map((alert)=><div className={`risk-alert ${alertStates[alert.id] !== "Pendiente" ? "managed" : ""}`} key={alert.id}><span className={`severity ${alert.severity === "Crítica" ? "critical" : "preventive"}`}>{alert.severity === "Crítica" ? "!" : "◌"}</span><div><strong>{alert.title}</strong><small>{alert.detail}</small></div><select aria-label={`Estado de ${alert.title}`} value={alertStates[alert.id]} onChange={(e)=>setAlertStates({...alertStates,[alert.id]:e.target.value})}><option>Pendiente</option><option>Medida propuesta</option><option>Medida aplicada</option><option>Riesgo aceptado</option><option>Derivada a Prevención</option></select><button onClick={()=>applyAlertAction(alert.id)}>{alert.action} →</button></div>)}</div>
+    </section>
+
+    <section className="panel risk-decision-panel" id="risk-decision">
+      <div className="decision-summary"><p className="eyebrow">CIERRE DE GESTIÓN</p><h2>Registrar decisión preventiva</h2><p>La operación puede continuar con el nivel residual calculado. Registra la medida, aceptación o derivación para mantener trazabilidad.</p><div className="decision-score-flow"><div><span>Riesgo inicial</span><strong>{baseline}</strong><small>{riskLevel(baseline).label}</small></div><b>−{delta}</b><div><span>Riesgo residual</span><strong>{score}</strong><small>{level.label}</small></div></div></div>
+      <div className="decision-form"><label>Resultado de la gestión<select value={decision} onChange={(e)=>{setDecision(e.target.value);setSavedDecision(false)}}><option>Medidas aplicadas</option><option>Riesgo aceptado</option><option>Derivado a Prevención</option><option>Revisión adicional</option></select></label><label>Observación<textarea value={justification} onChange={(e)=>{setJustification(e.target.value);setSavedDecision(false)}} placeholder="Ej.: Se incorpora supervisor adicional y pausa a mitad del turno." /></label><button className="dark-btn" onClick={()=>setSavedDecision(true)}>{savedDecision ? "Gestión registrada" : "Registrar gestión"}<span>{savedDecision ? "✓" : "→"}</span></button>{savedDecision && <div className="decision-confirmed"><span>✓</span><p><strong>{decision}</strong><br/>Responsable: María Soto · Hoy, 09:18{justification && <> · {justification}</>}</p></div>}</div>
     </section>
 
     {settings && <div className="modal-backdrop" onMouseDown={(e)=>e.currentTarget===e.target&&setSettings(false)}><section className="modal risk-settings" role="dialog" aria-modal="true" aria-labelledby="risk-settings-title"><button className="modal-close" onClick={()=>setSettings(false)} aria-label="Cerrar">×</button><p className="eyebrow">CONFIGURACIÓN DEMOSTRATIVA</p><h2 id="risk-settings-title">Ponderadores del modelo</h2><p>Ajusta el peso relativo de cada dimensión. Los puntajes de la maqueta se recalculan inmediatamente.</p><div className="weight-list">{riskFactors.map((factor)=><label key={factor.key}><div><span>{factor.label}</span><b>{weights[factor.key]}%</b></div><input type="range" min="5" max="45" value={weights[factor.key]} onChange={(e)=>setWeights({...weights,[factor.key]:Number(e.target.value)})} /></label>)}</div><div className={`weight-total ${totalWeight === 100 ? "valid" : ""}`}><span>Suma de ponderadores</span><strong>{totalWeight}%</strong></div><button className="dark-btn" onClick={()=>setSettings(false)}>Guardar configuración <span>✓</span></button></section></div>}
