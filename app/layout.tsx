@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const protocol = host.startsWith("localhost") ? "http" : "https";
   const image = `${protocol}://${host}/og.png`;
   const title = "ORBE · Planificación de dotación";
-  const description = "Centro de control para planificación y proyección de dotación portuaria.";
+  const description = "Centro de control para planificación, proyección de dotación y estimación preventiva de riesgo portuario.";
   return {
     title,
     description,

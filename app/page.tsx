@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 
-type NavKey = "Resumen" | "Planificador" | "Dotación" | "Vectores" | "Formación";
+type NavKey = "Resumen" | "Planificador" | "Riesgo" | "Dotación" | "Vectores" | "Formación";
 
 const navItems: { label: NavKey; mark: string }[] = [
   { label: "Resumen", mark: "⌂" },
   { label: "Planificador", mark: "▦" },
+  { label: "Riesgo", mark: "◈" },
   { label: "Dotación", mark: "◉" },
   { label: "Vectores", mark: "◇" },
   { label: "Formación", mark: "△" },
@@ -140,6 +141,114 @@ function Workforce() {
   return <section className="section-page"><div className="section-title"><div><p className="eyebrow">MAESTRO DE PERSONAS</p><h1>Dotación disponible</h1><p>248 trabajadores activos · 82% contratados</p></div><label className="search"><span>⌕</span><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Buscar trabajador o función" /></label></div><article className="panel workforce-panel"><div className="table-head"><span>Trabajador</span><span>Función principal</span><span>Contrato</span><span>Redondilla</span><span>Turnos</span><span>Estado</span></div>{shown.map((w)=><div className="worker-row" key={w[1]}><div><span className="avatar">{w[0]}</span><strong>{w[1]}</strong></div><span>{w[2]}</span><span>{w[3]}</span><span>{w[4]}</span><b>{w[5]}</b><span className={`worker-status ${w[6].toLowerCase()}`}>{w[6]}</span></div>)}</article></section>;
 }
 
+type WeightKey = "vector" | "fatiga" | "experiencia" | "habilitacion" | "entorno";
+
+const riskCrews = [
+  { id: "NE-B-01", title: "Nave eólica · Mano 1", meta: "Hoy · Turno B · Muelle 1", people: 20, factors: [22, 18, 14, 12, 7] },
+  { id: "CG-C-02", title: "Carga general · Mano 2", meta: "Hoy · Turno C · Muelle 2", people: 12, factors: [18, 12, 10, 8, 6] },
+  { id: "FC-B-01", title: "Full container · Mano 1", meta: "Hoy · Turno B · Patio", people: 16, factors: [12, 8, 10, 5, 4] },
+];
+
+const riskFactors: { key: WeightKey; label: string; description: string; defaultWeight: number }[] = [
+  { key: "vector", label: "Criticidad del vector", description: "Izaje de componentes sobredimensionados", defaultWeight: 30 },
+  { key: "fatiga", label: "Fatiga y carga semanal", description: "6 personas sobre 5 turnos acumulados", defaultWeight: 25 },
+  { key: "experiencia", label: "Experiencia de cuadrilla", description: "35% con menos de 12 meses en la función", defaultWeight: 20 },
+  { key: "habilitacion", label: "Habilitaciones", description: "2 certificaciones próximas a vencer", defaultWeight: 15 },
+  { key: "entorno", label: "Entorno y horario", description: "Viento moderado · transición a turno nocturno", defaultWeight: 10 },
+];
+
+function riskLevel(score: number) {
+  if (score >= 75) return { label: "Crítico", tone: "critical" };
+  if (score >= 55) return { label: "Alto", tone: "high" };
+  if (score >= 35) return { label: "Moderado", tone: "moderate" };
+  return { label: "Bajo", tone: "low" };
+}
+
+function RiskCenter() {
+  const [selectedId, setSelectedId] = useState("NE-B-01");
+  const [replacement, setReplacement] = useState("none");
+  const [supervisor, setSupervisor] = useState(false);
+  const [pause, setPause] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [alertFilter, setAlertFilter] = useState("Todas");
+  const [resolved, setResolved] = useState<string[]>([]);
+  const [weights, setWeights] = useState<Record<WeightKey, number>>({ vector: 30, fatiga: 25, experiencia: 20, habilitacion: 15, entorno: 10 });
+  const crew = riskCrews.find((item) => item.id === selectedId) ?? riskCrews[0];
+  const reduction = replacement === "paula" ? 12 : replacement === "luis" ? 8 : replacement === "camila" ? 10 : 0;
+  const contributions = riskFactors.map((factor, index) => Math.round(crew.factors[index] * weights[factor.key] / factor.defaultWeight));
+  const baseline = 5 + contributions.reduce((sum, value) => sum + value, 0);
+  const score = Math.max(12, baseline - reduction - (supervisor ? 11 : 0) - (pause ? 5 : 0));
+  const level = riskLevel(score);
+  const delta = baseline - score;
+  const totalWeight = Object.values(weights).reduce((sum, value) => sum + value, 0);
+  const heat = [[31,44,62,38,54,29,22],[46,58,78,61,69,52,35],[52,66,71,57,63,48,41]];
+  const alerts = [
+    { id: "a1", severity: "Crítica", title: "Fatiga elevada en cuadrilla NE-B-01", detail: "3 trabajadores alcanzan el sexto turno y uno requiere excepción.", action: "Simular reemplazo" },
+    { id: "a2", severity: "Preventiva", title: "Supervisión insuficiente", detail: "La operación eólica recomienda ratio 1:10; actualmente es 1:20.", action: "Aplicar control" },
+    { id: "a3", severity: "Preventiva", title: "Habilitaciones próximas a vencer", detail: "Dos operadores de grúa vencen en los próximos 21 días.", action: "Ver personas" },
+  ];
+  const visibleAlerts = alerts.filter((alert) => alertFilter === "Todas" || alert.severity === alertFilter);
+
+  const pickHeatCrew = (value: number) => {
+    if (value >= 70) setSelectedId("NE-B-01");
+    else if (value >= 55) setSelectedId("CG-C-02");
+    else setSelectedId("FC-B-01");
+  };
+
+  return <section className="section-page risk-page">
+    <div className="section-title">
+      <div><p className="eyebrow">GESTIÓN PREVENTIVA</p><h1>Centro de riesgo operacional</h1><p>Anticipa exposición, compara composiciones y define controles antes de confirmar una cuadrilla.</p></div>
+      <div className="risk-title-actions"><span className="demo-tag">Modelo demostrativo</span><button className="outline-action" onClick={() => setSettings(true)}>Ajustar modelo</button></div>
+    </div>
+
+    <section className="risk-kpis" aria-label="Indicadores de riesgo">
+      <article className="risk-kpi featured"><div><span>Riesgo operacional semanal</span><strong>58</strong><small>Alto · tendencia estable</small></div><div className="score-ring score-high"><b>58</b><i>/100</i></div></article>
+      <article className="risk-kpi"><span>Cuadrillas críticas</span><strong>2</strong><small>de 24 cuadrillas proyectadas</small></article>
+      <article className="risk-kpi"><span>Alertas preventivas</span><strong>7</strong><small>3 requieren acción hoy</small></article>
+      <article className="risk-kpi"><span>Controles activos</span><strong>12</strong><small>4 supervisiones reforzadas</small></article>
+    </section>
+
+    <section className="risk-main-grid">
+      <article className="panel risk-map-panel">
+        <div className="panel-head compact"><div><p className="eyebrow">MAPA SEMANAL</p><h2>Exposición estimada por turno</h2></div><div className="risk-scale"><span>Bajo</span><i /><i /><i /><i /><span>Crítico</span></div></div>
+        <div className="risk-heatmap">
+          <div className="heat-corner">Turno</div>{["Lun 14","Mar 15","Mié 16","Jue 17","Vie 18","Sáb 19","Dom 20"].map((d)=><div className="heat-day" key={d}>{d}</div>)}
+          {heat.map((row, rowIndex) => <div className="heat-row" key={rowIndex}><b>{["A","B","C"][rowIndex]}</b>{row.map((value, index) => { const tone = riskLevel(value).tone; return <button key={index} className={`heat-cell heat-${tone} ${value === 78 ? "selected" : ""}`} onClick={() => pickHeatCrew(value)} aria-label={`Turno ${["A","B","C"][rowIndex]}, riesgo ${value}`}><strong>{value}</strong><small>{value >= 70 ? "Crítico" : value >= 55 ? "Alto" : value >= 35 ? "Moderado" : "Bajo"}</small></button>})}</div>)}
+        </div>
+        <div className="map-caption"><span>Los puntajes combinan vector, fatiga, experiencia, habilitaciones y entorno.</span><button onClick={() => setSettings(true)}>Ver metodología →</button></div>
+      </article>
+
+      <aside className="panel crews-panel">
+        <div className="panel-head compact"><div><p className="eyebrow">CUADRILLAS PRIORITARIAS</p><h2>Revisión requerida</h2></div><span className="count-badge">3</span></div>
+        <div className="crew-risk-list">{riskCrews.map((item) => { const itemScore = 5 + item.factors.reduce((a,b)=>a+b,0); const itemLevel = riskLevel(itemScore); return <button key={item.id} onClick={() => { setSelectedId(item.id); setReplacement("none"); setSupervisor(false); setPause(false); }} className={selectedId === item.id ? "active" : ""}><span className={`risk-orb ${itemLevel.tone}`}>{itemScore}</span><div><strong>{item.title}</strong><small>{item.meta}</small></div><i>{itemLevel.label}</i></button>})}</div>
+      </aside>
+    </section>
+
+    <section className="risk-detail-grid">
+      <article className="panel explain-panel">
+        <div className="panel-head compact"><div><p className="eyebrow">RIESGO EXPLICABLE</p><h2>{crew.title}</h2><span className="subline">{crew.meta} · {crew.people} personas</span></div><div className={`detail-score ${level.tone}`}><strong>{score}</strong><span>{level.label}</span></div></div>
+        <div className="factor-list">{riskFactors.map((factor, index) => <div className="factor-row" key={factor.key}><div className={`factor-icon factor-${index}`}>{index + 1}</div><div className="factor-copy"><strong>{factor.label}</strong><small>{factor.description}</small><div className="factor-track"><i style={{width:`${Math.min(100, contributions[index] * 4)}%`}} /></div></div><b>+{contributions[index]}</b></div>)}</div>
+        <div className="explain-note"><span>i</span><p><strong>Cómo leer este resultado</strong> El puntaje es una estimación preventiva. Expone los factores que influyen en la cuadrilla, pero no reemplaza la evaluación profesional.</p></div>
+      </article>
+
+      <article className="panel simulator-panel">
+        <div className="panel-head compact"><div><p className="eyebrow">SIMULADOR</p><h2>Reducir exposición</h2></div>{delta > 0 && <span className="improvement">−{delta} puntos</span>}</div>
+        <label className="sim-field">Reemplazo sugerido<select value={replacement} onChange={(e)=>setReplacement(e.target.value)}><option value="none">Sin reemplazo</option><option value="paula">Paula Henríquez · 12 años exp.</option><option value="luis">Luis Araya · certificación vigente</option><option value="camila">Camila Torres · turno 3 de 6</option></select></label>
+        <div className="control-list"><button className={supervisor ? "active" : ""} onClick={()=>setSupervisor(!supervisor)}><span>{supervisor ? "✓" : "+"}</span><div><strong>Supervisor adicional</strong><small>Mejora el ratio de supervisión a 1:10</small></div><b>−11</b></button><button className={pause ? "active" : ""} onClick={()=>setPause(!pause)}><span>{pause ? "✓" : "+"}</span><div><strong>Pausa preventiva reforzada</strong><small>Control para exposición y fatiga acumulada</small></div><b>−5</b></button></div>
+        <div className="risk-comparison"><div><span>Actual</span><strong>{baseline}</strong><i className={riskLevel(baseline).tone} /></div><span>→</span><div><span>Simulado</span><strong>{score}</strong><i className={level.tone} /></div></div>
+        <button className="dark-btn" disabled={delta === 0}>Aplicar escenario a la planificación <span>→</span></button>
+      </article>
+    </section>
+
+    <section className="panel risk-alerts-panel">
+      <div className="panel-head compact"><div><p className="eyebrow">ACCIONES RECOMENDADAS</p><h2>Alertas explicables</h2></div><div className="filter-row risk-filter">{["Todas","Crítica","Preventiva"].map((item)=><button key={item} className={alertFilter === item ? "active" : ""} onClick={()=>setAlertFilter(item)}>{item}</button>)}</div></div>
+      <div className="risk-alert-list">{visibleAlerts.map((alert)=><div className={`risk-alert ${resolved.includes(alert.id) ? "resolved" : ""}`} key={alert.id}><span className={`severity ${alert.severity === "Crítica" ? "critical" : "preventive"}`}>{alert.severity === "Crítica" ? "!" : "◌"}</span><div><strong>{alert.title}</strong><small>{resolved.includes(alert.id) ? "Control registrado · responsable María Soto" : alert.detail}</small></div><i>{alert.severity}</i><button onClick={()=>setResolved((current)=>current.includes(alert.id) ? current.filter((id)=>id!==alert.id) : [...current,alert.id])}>{resolved.includes(alert.id) ? "Reabrir" : alert.action} →</button></div>)}</div>
+    </section>
+
+    {settings && <div className="modal-backdrop" onMouseDown={(e)=>e.currentTarget===e.target&&setSettings(false)}><section className="modal risk-settings" role="dialog" aria-modal="true" aria-labelledby="risk-settings-title"><button className="modal-close" onClick={()=>setSettings(false)} aria-label="Cerrar">×</button><p className="eyebrow">CONFIGURACIÓN DEMOSTRATIVA</p><h2 id="risk-settings-title">Ponderadores del modelo</h2><p>Ajusta el peso relativo de cada dimensión. Los puntajes de la maqueta se recalculan inmediatamente.</p><div className="weight-list">{riskFactors.map((factor)=><label key={factor.key}><div><span>{factor.label}</span><b>{weights[factor.key]}%</b></div><input type="range" min="5" max="45" value={weights[factor.key]} onChange={(e)=>setWeights({...weights,[factor.key]:Number(e.target.value)})} /></label>)}</div><div className={`weight-total ${totalWeight === 100 ? "valid" : ""}`}><span>Suma de ponderadores</span><strong>{totalWeight}%</strong></div><button className="dark-btn" onClick={()=>setSettings(false)}>Guardar configuración <span>✓</span></button></section></div>}
+  </section>;
+}
+
 function Vectors() {
   return <section className="section-page"><div className="section-title"><div><p className="eyebrow">CATÁLOGO OPERACIONAL</p><h1>Vectores de carga</h1><p>Configuración de demanda, cuadrillas tipo y criticidad operacional.</p></div><button className="primary-btn">＋ Nuevo vector</button></div><div className="vector-grid">{vectors.map((v,i)=><article className="panel vector-card" key={v.name}><div className="vector-top"><span>{String(i+1).padStart(2,"0")}</span><b className={`risk risk-${v.risk.toLowerCase()}`}>{v.risk}</b></div><h2>{v.name}</h2><p>{v.detail}</p><div className="vector-stat"><span>Demanda base</span><b>{v.demand} personas</b></div><div className="vector-stat"><span>Cobertura disponible</span><b>{v.coverage}%</b></div><div className="progress"><i style={{width:`${v.coverage}%`}} /></div><button className="outline-btn">Ver configuración →</button></article>)}</div></section>;
 }
@@ -167,6 +276,7 @@ export default function Home() {
       <div className="content">
         {active === "Resumen" && <Overview onPlan={generate} />}
         {active === "Planificador" && <Planner onPlan={generate} />}
+        {active === "Riesgo" && <RiskCenter />}
         {active === "Dotación" && <Workforce />}
         {active === "Vectores" && <Vectors />}
         {active === "Formación" && <Training />}
