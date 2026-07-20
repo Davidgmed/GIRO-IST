@@ -166,6 +166,7 @@ function riskLevel(score: number) {
 
 function RiskCenter() {
   const [selectedId, setSelectedId] = useState("NE-B-01");
+  const [selectedHeat, setSelectedHeat] = useState("1-2");
   const [replacement, setReplacement] = useState("none");
   const [supervisor, setSupervisor] = useState(false);
   const [pause, setPause] = useState(false);
@@ -199,7 +200,8 @@ function RiskCenter() {
     if (id === "a3") setAlertStates((current) => ({ ...current, [id]: "Derivada a Prevención" }));
   };
 
-  const pickHeatCrew = (value: number) => {
+  const pickHeatCrew = (value: number, cellId: string) => {
+    setSelectedHeat(cellId);
     if (value >= 70) setSelectedId("NE-B-01");
     else if (value >= 55) setSelectedId("CG-C-02");
     else setSelectedId("FC-B-01");
@@ -223,7 +225,7 @@ function RiskCenter() {
         <div className="panel-head compact"><div><p className="eyebrow">MAPA SEMANAL</p><h2>Exposición estimada por turno</h2></div><div className="risk-scale"><span>Bajo</span><i /><i /><i /><i /><span>Crítico</span></div></div>
         <div className="risk-heatmap">
           <div className="heat-corner">Turno</div>{["Lun 14","Mar 15","Mié 16","Jue 17","Vie 18","Sáb 19","Dom 20"].map((d)=><div className="heat-day" key={d}>{d}</div>)}
-          {heat.map((row, rowIndex) => <div className="heat-row" key={rowIndex}><b>{["A","B","C"][rowIndex]}</b>{row.map((value, index) => { const tone = riskLevel(value).tone; return <button key={index} className={`heat-cell heat-${tone} ${value === 78 ? "selected" : ""}`} onClick={() => pickHeatCrew(value)} aria-label={`Turno ${["A","B","C"][rowIndex]}, riesgo ${value}`}><strong>{value}</strong><small>{value >= 70 ? "Crítico" : value >= 55 ? "Alto" : value >= 35 ? "Moderado" : "Bajo"}</small></button>})}</div>)}
+          {heat.map((row, rowIndex) => <div className="heat-row" key={rowIndex}><b>{["A","B","C"][rowIndex]}</b>{row.map((value, index) => { const tone = riskLevel(value).tone; const cellId = `${rowIndex}-${index}`; return <button key={index} className={`heat-cell heat-${tone} ${selectedHeat === cellId ? "selected" : ""}`} onClick={() => pickHeatCrew(value, cellId)} aria-pressed={selectedHeat === cellId} aria-label={`Turno ${["A","B","C"][rowIndex]}, riesgo ${value}`}><strong>{value}</strong><small>{value >= 70 ? "Crítico" : value >= 55 ? "Alto" : value >= 35 ? "Moderado" : "Bajo"}</small></button>})}</div>)}
         </div>
         <div className="map-caption"><span>Los puntajes combinan vector, fatiga, experiencia, habilitaciones y entorno.</span><button onClick={() => setSettings(true)}>Ver metodología →</button></div>
       </article>
