@@ -11,13 +11,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const host = incoming.get("host") ?? "localhost:3000";
   const protocol = host.startsWith("localhost") ? "http" : "https";
   const image = `${protocol}://${host}/og.png`;
-  const title = "ORBE · Planificación de dotación";
-  const description = "Centro de control para planificación, proyección de dotación y estimación preventiva de riesgo portuario.";
+  const title = "GIRO · Gestión integrada de riesgo operacional";
+  const description = "Gestión integrada para planificación, proyección de dotación y prevención del riesgo operacional portuario.";
   return {
     title,
     description,
     icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
-    openGraph: { title, description, images: [{ url: image, width: 1536, height: 1024, alt: "ORBE, planificación de dotación portuaria" }] },
+    openGraph: { title, description, images: [{ url: image, width: 1730, height: 909, alt: "GIRO, Gestión integrada de riesgo operacional" }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
