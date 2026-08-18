@@ -287,6 +287,36 @@ function riskLevel(score: number) {
   return { label: "Bajo", tone: "low" };
 }
 
+type SourceOwner = "Empleador" | "IST" | "Mixta" | "Externa";
+
+type InformationSource = {
+  id: string;
+  name: string;
+  owner: SourceOwner;
+  producer: string;
+  records: string;
+  use: string;
+  cadence: string;
+  access: "Operacional" | "Restringido" | "Agregado";
+};
+
+const informationSources: InformationSource[] = [
+  { id: "staffing", name: "Dotación, contratos y turnos", owner: "Empleador", producer: "RR.HH. y Operaciones", records: "Cargo, vínculo laboral, jornada, turnos consecutivos, descansos y disponibilidad.", use: "Proyectar fatiga, cobertura y compatibilidad de cuadrillas.", cadence: "Diaria", access: "Operacional" },
+  { id: "risk-matrix", name: "Matriz de peligros y evaluación de riesgos", owner: "Empleador", producer: "Prevención de Riesgos", records: "Procesos, tareas, peligros, personas expuestas, controles y riesgo residual.", use: "Definir controles y alimentar la criticidad del vector.", cadence: "Anual y ante cambios", access: "Operacional" },
+  { id: "incidents", name: "Incidentes, accidentes y sucesos peligrosos", owner: "Empleador", producer: "Jefatura, Comité Paritario y Prevención", records: "Lugar, fecha, relato, personas involucradas, causas y acciones correctivas.", use: "Detectar recurrencias y verificar medidas preventivas.", cadence: "Por evento", access: "Restringido" },
+  { id: "controls", name: "Inspecciones y controles operacionales", owner: "Empleador", producer: "Supervisión y Prevención", records: "Checklists, permisos de trabajo, EPP, hallazgos, medidas y responsables.", use: "Confirmar controles efectivos antes y durante el turno.", cadence: "Por turno", access: "Operacional" },
+  { id: "training-company", name: "Inducción y capacitación interna", owner: "Empleador", producer: "RR.HH. y Prevención", records: "Asistencia, contenidos, evaluaciones y vigencias internas.", use: "Comprobar competencias exigidas para la tarea.", cadence: "Según programa", access: "Operacional" },
+  { id: "qualification", name: "Calificación de accidente o enfermedad laboral", owner: "IST", producer: "IST como organismo administrador", records: "Resolución de calificación y antecedentes administrativos del Seguro Ley 16.744.", use: "Distinguir contingencia laboral y gestionar prestaciones preventivas.", cadence: "Por denuncia", access: "Restringido" },
+  { id: "health-care", name: "Atención y prestaciones médicas laborales", owner: "IST", producer: "Red asistencial IST", records: "Atenciones, tratamiento, rehabilitación, reposo y alta laboral.", use: "Gestionar la cobertura del Seguro Ley 16.744; no alimentar puntajes individuales con diagnósticos.", cadence: "Por caso", access: "Restringido" },
+  { id: "prescriptions", name: "Prescripciones y asistencia técnica", owner: "IST", producer: "Especialistas de Prevención IST", records: "Informes técnicos, medidas prescritas, plazos y verificación de cumplimiento.", use: "Priorizar medidas obligatorias y apoyo preventivo especializado.", cadence: "Según evaluación", access: "Operacional" },
+  { id: "training-ist", name: "Capacitaciones y certificaciones IST", owner: "IST", producer: "IST", records: "Curso, asistencia, aprobación, fecha y vigencia del certificado.", use: "Acreditar formación impartida por el organismo administrador.", cadence: "Por actividad", access: "Operacional" },
+  { id: "surveillance", name: "Vigilancia de la salud ocupacional", owner: "Mixta", producer: "Empleador identifica exposición; IST evalúa", records: "Nómina expuesta, protocolo, fechas de exámenes y conclusión ocupacional pertinente.", use: "Controlar exposición y seguimiento. La ficha clínica y los diagnósticos permanecen en IST.", cadence: "Según protocolo", access: "Restringido" },
+  { id: "accident-research", name: "Investigación de accidentes", owner: "Mixta", producer: "Empleador y Comité Paritario, con metodología o asistencia IST", records: "Causas inmediatas y básicas, medidas, responsables, plazos y seguimiento.", use: "Prevenir recurrencias y cerrar acciones correctivas.", cadence: "Por evento", access: "Restringido" },
+  { id: "measurements", name: "Evaluaciones de higiene y ergonomía", owner: "Mixta", producer: "Empleador aporta puestos y procesos; IST mide o asesora", records: "Exposición a ruido, agentes, carga física y condiciones del entorno.", use: "Determinar controles y eventual ingreso a vigilancia.", cadence: "Según riesgo", access: "Agregado" },
+  { id: "psychosocial", name: "Evaluación de riesgos psicosociales", owner: "Mixta", producer: "Empleador implementa; IST entrega asistencia técnica", records: "Resultados por unidades de análisis y plan de medidas, sin respuestas individuales.", use: "Gestionar factores organizacionales con resultados agregados.", cadence: "Según protocolo", access: "Agregado" },
+  { id: "authority", name: "Fiscalización y normativa oficial", owner: "Externa", producer: "SUSESO, Dirección del Trabajo, SEREMI y autoridad sectorial", records: "Normas, resoluciones, fiscalizaciones, sanciones e instrucciones vigentes.", use: "Verificar cumplimiento y actualizar reglas del modelo.", cadence: "Ante publicación o visita", access: "Operacional" },
+];
+
 function RiskCenter() {
   const heatDays = ["Lun 14", "Mar 15", "Mié 16", "Jue 17", "Vie 18", "Sáb 19", "Dom 20"];
   const heatShifts = ["A", "B", "C"];
@@ -306,6 +336,8 @@ function RiskCenter() {
   const [decision, setDecision] = useState("Medidas aplicadas");
   const [justification, setJustification] = useState("");
   const [savedDecision, setSavedDecision] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState<"Todas" | SourceOwner>("Todas");
+  const [expandedSource, setExpandedSource] = useState<string | null>("surveillance");
   const [weights, setWeights] = useState<Record<WeightKey, number>>({ vector: 30, fatiga: 25, experiencia: 20, habilitacion: 15, entorno: 10 });
   const crew = riskCrews.find((item) => item.id === selectedId) ?? riskCrews[0];
   const heatCoordinates = selectedHeat?.split("-").map(Number);
@@ -349,6 +381,8 @@ function RiskCenter() {
     action: recommendedControls[item.factor.key].action,
   }));
   const visibleAlerts = alerts.filter((alert) => alertFilter === "Todas" || alert.severity === alertFilter);
+  const visibleSources = informationSources.filter((source) => sourceFilter === "Todas" || source.owner === sourceFilter);
+  const sourceCounts = informationSources.reduce<Record<SourceOwner, number>>((counts, source) => ({ ...counts, [source.owner]: counts[source.owner] + 1 }), { Empleador: 0, IST: 0, Mixta: 0, Externa: 0 });
 
   const applyAlertAction = (id: string) => {
     setSavedDecision(false);
@@ -383,6 +417,37 @@ function RiskCenter() {
       <article className="risk-kpi"><span>Cuadrillas en alerta</span><strong>2</strong><small>de 24 cuadrillas proyectadas</small></article>
       <article className="risk-kpi"><span>Alertas preventivas</span><strong>7</strong><small>3 requieren acción hoy</small></article>
       <article className="risk-kpi"><span>Controles activos</span><strong>12</strong><small>4 supervisiones reforzadas</small></article>
+    </section>
+
+    <section className="panel source-matrix-panel" aria-labelledby="source-matrix-title">
+      <div className="source-matrix-head">
+        <div><p className="eyebrow">TRAZABILIDAD DEL DATO</p><h2 id="source-matrix-title">Fuentes de información</h2><p>Identifica quién genera cada antecedente antes de incorporarlo al análisis. IST actúa como organismo administrador del Seguro Social de la Ley 16.744, no como aseguradora de salud común.</p></div>
+        <div className="source-summary" aria-label="Resumen por procedencia">
+          {(["Empleador", "IST", "Mixta", "Externa"] as SourceOwner[]).map((owner)=><div key={owner}><span className={`source-dot source-${owner.toLowerCase()}`} /> <b>{sourceCounts[owner]}</b><small>{owner}</small></div>)}
+        </div>
+      </div>
+      <div className="filter-row source-filter" role="group" aria-label="Filtrar fuentes por procedencia">
+        {(["Todas", "Empleador", "IST", "Mixta", "Externa"] as const).map((owner)=><button key={owner} className={sourceFilter === owner ? "active" : ""} aria-pressed={sourceFilter === owner} onClick={()=>setSourceFilter(owner)}>{owner}{owner !== "Todas" ? ` · ${sourceCounts[owner]}` : ` · ${informationSources.length}`}</button>)}
+      </div>
+      <div className="source-table" role="table" aria-label="Matriz de fuentes de información">
+        <div className="source-table-head" role="row"><span role="columnheader">Fuente</span><span role="columnheader">Procedencia</span><span role="columnheader">Qué aporta</span><span role="columnheader">Acceso</span><span aria-hidden="true" /></div>
+        {visibleSources.map((source)=>{ const expanded = expandedSource === source.id; return <div className={`source-entry ${expanded ? "expanded" : ""}`} key={source.id}>
+          <button className="source-row" aria-expanded={expanded} aria-controls={`source-detail-${source.id}`} onClick={()=>setExpandedSource(expanded ? null : source.id)}>
+            <span role="cell"><strong>{source.name}</strong><small>{source.producer}</small></span>
+            <span role="cell"><i className={`source-owner source-${source.owner.toLowerCase()}`}>{source.owner}</i></span>
+            <span role="cell">{source.records}</span>
+            <span role="cell"><i className={`access-pill access-${source.access.toLowerCase()}`}>{source.access}</i></span>
+            <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+          </button>
+          {expanded && <div className="source-detail" id={`source-detail-${source.id}`}><div><span>Uso preventivo</span><strong>{source.use}</strong></div><div><span>Actualización</span><strong>{source.cadence}</strong></div><div><span>Criterio de resguardo</span><strong>{source.access === "Restringido" ? "Acceso por rol y sólo antecedentes necesarios para la gestión." : source.access === "Agregado" ? "Sin respuestas, diagnósticos ni resultados individuales." : "Visible para los roles operacionales autorizados."}</strong></div></div>}
+        </div>})}
+      </div>
+      <div className="source-guidance">
+        <div><span>01</span><p><strong>El empleador conserva la responsabilidad preventiva.</strong> Debe registrar su gestión, mantener los antecedentes y ejecutar las medidas, aunque IST entregue asistencia técnica.</p></div>
+        <div><span>02</span><p><strong>IST aporta cobertura y conocimiento especializado.</strong> Califica contingencias laborales, entrega prestaciones, vigilancia, asesoría y prescripciones dentro de la Ley 16.744.</p></div>
+        <div><span>03</span><p><strong>Salud ocupacional requiere minimización.</strong> GIRO utiliza estado, vigencia o conclusiones laborales necesarias; nunca la ficha clínica ni diagnósticos como variable de selección.</p></div>
+      </div>
+      <p className="source-legal-note">Marco de referencia: Ley 16.744 y Decreto Supremo N.º 44, vigente desde el 1 de febrero de 2025. La configuración definitiva debe validarse con Prevención de Riesgos, RR.HH., protección de datos e IST.</p>
     </section>
 
     <section className="risk-main-grid">

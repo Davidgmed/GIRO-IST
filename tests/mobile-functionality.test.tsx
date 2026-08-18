@@ -182,6 +182,30 @@ test("all 21 exposure cases generate their own replacements and preventive actio
   assert.ok(screen.getByRole("option", { name: /Fernanda Silva/ }));
 });
 
+test("information sources distinguish employer, IST, shared, and external records", () => {
+  renderHome();
+  openSection("Riesgo");
+
+  const matrixHeading = screen.getByRole("heading", { name: "Fuentes de información" });
+  const matrix = matrixHeading.closest("section");
+  assert.ok(matrix);
+  assert.ok(within(matrix).getByText(/IST actúa como organismo administrador del Seguro Social/));
+  assert.equal(matrix.querySelectorAll(".source-entry").length, 14);
+
+  fireEvent.click(within(matrix).getByRole("button", { name: "IST · 4" }));
+  assert.equal(matrix.querySelectorAll(".source-entry").length, 4);
+  assert.ok(within(matrix).getByText("Calificación de accidente o enfermedad laboral"));
+  assert.equal(within(matrix).queryByText("Dotación, contratos y turnos"), null);
+
+  fireEvent.click(within(matrix).getByRole("button", { name: "Mixta · 4" }));
+  const surveillance = within(matrix).getByRole("button", { name: /Vigilancia de la salud ocupacional/ });
+  fireEvent.click(surveillance);
+  assert.equal(surveillance.getAttribute("aria-expanded"), "false");
+  fireEvent.click(surveillance);
+  assert.equal(surveillance.getAttribute("aria-expanded"), "true");
+  assert.ok(within(matrix).getByText(/La ficha clínica y los diagnósticos permanecen en IST/));
+});
+
 test("vector configuration recalculates demand, validates, saves, and reopens", () => {
   renderHome();
   openSection("Vectores");
